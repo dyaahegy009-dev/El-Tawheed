@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://dyaahegy009-dev.github.io/El-Tawheed/sitemap.xml
