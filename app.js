@@ -5,7 +5,7 @@
 'use strict';
 var localStorage=(function(){try{var t='__t';window.localStorage.setItem(t,1);window.localStorage.removeItem(t);return window.localStorage}catch(e){var m={};return{getItem:function(k){return k in m?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]}}}})();
 var sessionStorage=(function(){try{return window.sessionStorage.length>=0?window.sessionStorage:null}catch(e){return null}})()||localStorage;
-var WA='201015836364', K='tawheed2_';
+var WA='201552629117', K='tawheed2_';
 var $=function(s){return document.querySelector(s)};
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function num(v){var n=parseFloat(String(v).replace(/[٠-٩]/g,function(d){return '٠١٢٣٤٥٦٧٨٩'.indexOf(d)}));return isNaN(n)?0:n}
@@ -34,22 +34,28 @@ var cart=load('cart',{});
 function saveCart(){localStorage.setItem(K+'cart',JSON.stringify(cart))}
 function pin(){return localStorage.getItem(K+'pin')||'1234'}
 function toast(m){var t=$('#toast');t.textContent=m;t.className='toast show';setTimeout(function(){t.className='toast'},2200)}
-function prod(id){return db.products.find(function(p){return p.id===id})}
+var PAGE=window.PAGE||'shop';
+/* صفحة العميل: لو فيه catalog.js (كتالوج منشور من صفحة الإدارة) يستخدمه، وإلا يستخدم الأصناف الأصلية. */
+function catalog(){return (PAGE==='shop'&&window.CATALOG)?window.CATALOG:db.products}
+function prod(id){return catalog().find(function(p){return p.id===id})}
 
 var PUB=[['shop','المنتجات']];
 var ADM=[['dash','لوحة التحكم'],['new','فاتورة جديدة'],['inv','الفواتير'],['items','إدارة الأصناف'],['cust','العملاء'],['exp','المصاريف'],['rep','التقارير'],['bak','نسخة احتياطية']];
-var route=(location.hash||'').slice(1)||'shop', state={shopQ:'',shopN:60,itQ:'',itN:50,draft:null,viewInv:null};
+var route=PAGE==='shop'?'shop':((location.hash||'').slice(1)||'dash'), state={shopQ:'',shopN:60,itQ:'',itN:50,draft:null,viewInv:null};
 
 function go(r){route=r;render();window.scrollTo(0,0)}
 function nav(){
-  var h='';PUB.forEach(function(t){h+='<button data-r="'+t[0]+'" class="'+(route===t[0]?'on':'')+'">'+t[1]+'</button>'});
+  var n=$('#nav');
+  if(PAGE==='shop'){n.style.display='none';return}
+  var h='';
   if(admin){ADM.forEach(function(t){h+='<button data-r="'+t[0]+'" class="'+(route===t[0]?'on':'')+'">'+t[1]+'</button>'});h+='<button data-r="out">خروج</button>'}
-  else h+='<button data-r="login">دخول صاحب المحل</button>';
-  var n=$('#nav');n.innerHTML=h;
-  n.querySelectorAll('button').forEach(function(b){b.onclick=function(){var r=b.dataset.r;if(r==='out'){admin=false;sessionStorage.removeItem(K+'admin');go('shop')}else go(r)}});
+  n.style.display=admin?'':'none';
+  n.innerHTML=h;
+  n.querySelectorAll('button').forEach(function(b){b.onclick=function(){var r=b.dataset.r;if(r==='out'){admin=false;sessionStorage.removeItem(K+'admin');go('login')}else go(r)}});
 }
 function render(){
-  if(!admin&&route!=='shop'&&route!=='login')route='shop';
+  if(PAGE==='shop')route='shop';
+  else if(!admin)route='login';
   nav();
   var v=$('#view');
   var f={shop:vShop,login:vLogin,dash:vDash,new:vNew,inv:vInv,items:vItems,cust:vCust,exp:vExp,rep:vRep,bak:vBak,print:vPrint}[route];
@@ -61,7 +67,7 @@ function cartCount(){var n=0;for(var k in cart)n+=cart[k];return n}
 function cartTotal(){var t=0;for(var k in cart){var p=prod(k);if(p)t+=p.price*cart[k]}return t}
 function vShop(v){
   var q=norm(state.shopQ);
-  var list=db.products.filter(function(p){return !q||norm(p.name).indexOf(q)>-1||p.code.toLowerCase().indexOf(q)>-1});
+  var list=catalog().filter(function(p){return !q||norm(p.name).indexOf(q)>-1||(p.code||'').toLowerCase().indexOf(q)>-1});
   var h='<h2>المنتجات</h2><input id="q" placeholder="ابحث باسم الصنف..." value="'+esc(state.shopQ)+'"><p class="muted">'+list.length+' صنف. اختار الكمية واضغط "اطلب على واتساب".</p><div class="grid p" id="pg">';
   list.slice(0,state.shopN).forEach(function(p){h+=pcard(p)});
   h+='</div>';
@@ -106,7 +112,7 @@ function checkout(){
 
 /* ---------- الدخول ---------- */
 function vLogin(v){
-  v.innerHTML='<div class="card"><h2>دخول صاحب المحل</h2><label>الرقم السري</label><input id="pw" type="password" inputmode="numeric" autofocus><p></p><button class="b" id="ok">دخول</button></div>';
+  v.innerHTML='<div class="card"><h2>دخول الإدارة</h2><label>الرقم السري</label><input id="pw" type="password" inputmode="numeric" autofocus><p></p><button class="b" id="ok">دخول</button></div>';
   function t(){if($('#pw').value===pin()){admin=true;sessionStorage.setItem(K+'admin','1');go('dash')}else toast('الرقم غلط')}
   $('#ok').onclick=t;$('#pw').onkeydown=function(e){if(e.key==='Enter')t()};
 }
@@ -202,7 +208,7 @@ function vInv(v){
 }
 function vPrint(v){
   var i=db.invoices.find(function(x){return x.id===state.viewInv});if(!i){go('inv');return}
-  var h='<div class="no-print row" style="margin-bottom:10px"><button class="b" id="pr">طباعة</button><button class="b g" id="bk">رجوع</button></div><div class="inv card"><div class="row" style="align-items:flex-start"><div><h1>التوحيد</h1><div class="muted">لتجارة وتوزيع وتوريد البضائع</div><div dir="ltr" style="text-align:right">01015836364</div></div><div style="text-align:left"><b>فاتورة رقم '+i.no+'</b><br>التاريخ: '+i.date+'<br>العميل: '+esc(i.customerName)+'</div></div><hr>'+
+  var h='<div class="no-print row" style="margin-bottom:10px"><button class="b" id="pr">طباعة</button><button class="b g" id="bk">رجوع</button></div><div class="inv card"><div class="row" style="align-items:flex-start"><div><h1>التوحيد</h1><div class="muted">لتجارة وتوزيع وتوريد البضائع</div><div dir="ltr" style="text-align:right">01552629117</div></div><div style="text-align:left"><b>فاتورة رقم '+i.no+'</b><br>التاريخ: '+i.date+'<br>العميل: '+esc(i.customerName)+'</div></div><hr>'+
   '<table><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr>';
   i.lines.forEach(function(l){h+='<tr><td>'+esc(l.name)+'</td><td>'+l.qty+'</td><td>'+money(l.price)+'</td><td>'+money(l.qty*l.price)+'</td></tr>'});
   h+='</table><p>خصم: '+money(i.discount)+'</p><p><b style="font-size:20px">الصافي: '+money(i.total)+'</b></p><p>حالة الدفع: '+(i.paid?'مدفوعة':'آجل')+'</p><p class="muted" style="text-align:center">التوحيد - سرعة في التوريد ودقة في الحسابات</p></div>';
@@ -286,8 +292,9 @@ function vRep(v){
 
 /* ---------- نسخة احتياطية ---------- */
 function vBak(v){
-  v.innerHTML='<h2>نسخة احتياطية</h2><div class="card"><p>البيانات محفوظة على الجهاز ده بس. لو مسحت بيانات المتصفح هتضيع، فنزّل نسخة كل فترة.</p><button class="b" id="ex">تنزيل نسخة</button></div><div class="card"><p>رفع نسخة قديمة (هتحل محل البيانات الحالية):</p><input type="file" id="f" accept=".json"></div><div class="card"><label>تغيير الرقم السري</label><input id="np" inputmode="numeric" placeholder="رقم جديد"><p><button class="b g" id="sp">حفظ الرقم</button></p></div>';
+  v.innerHTML='<h2>نسخة احتياطية</h2><div class="card"><p>البيانات محفوظة على الجهاز ده بس. لو مسحت بيانات المتصفح هتضيع، فنزّل نسخة كل فترة.</p><button class="b" id="ex">تنزيل نسخة</button></div><div class="card"><p>رفع نسخة قديمة (هتحل محل البيانات الحالية):</p><input type="file" id="f" accept=".json"></div><div class="card"><p>صفحة العميل بتعرض الأصناف والأسعار من ملف <b>catalog.js</b> على الموقع. بعد ما تعدّل أسعار أو أصناف، نزّل الملف ده وارفعه على GitHub جنب index.html عشان العملاء يشوفوا الجديد.</p><button class="b" id="cat">تنزيل ملف الأصناف للموقع (catalog.js)</button></div><div class="card"><label>تغيير الرقم السري</label><input id="np" inputmode="numeric" placeholder="رقم جديد"><p><button class="b g" id="sp">حفظ الرقم</button></p></div>';
   $('#ex').onclick=function(){var b=new Blob([JSON.stringify({v:2,at:new Date().toISOString(),products:db.products,customers:db.customers,invoices:db.invoices,expenses:db.expenses})],{type:'application/json'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='tawheed-backup-'+today()+'.json';a.click()};
+  $('#cat').onclick=function(){var c=db.products.map(function(p){return{id:p.id,code:p.code,name:p.name,price:p.price,img:p.img||''}});var b=new Blob(['window.CATALOG='+JSON.stringify(c)+';\n'],{type:'text/javascript'});var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='catalog.js';a.click()};
   $('#f').onchange=function(e){var r=new FileReader();r.onload=function(){try{var o=JSON.parse(r.result);if(!Array.isArray(o.products)||!Array.isArray(o.invoices))throw 0;if(!confirm('هتستبدل كل البيانات الحالية. متأكد؟'))return;db.products=o.products;db.customers=o.customers||[];db.invoices=o.invoices;db.expenses=o.expenses||[];save();toast('تم الرفع')}catch(x){toast('الملف مش صالح')}};if(e.target.files[0])r.readAsText(e.target.files[0])};
   $('#sp').onclick=function(){var p=$('#np').value.trim();if(p.length<4){toast('4 أرقام على الأقل');return}localStorage.setItem(K+'pin',p);toast('تم تغيير الرقم')};
 }
